@@ -18,6 +18,7 @@ import Navbar from "./Navbar";
 import Issues from "./Issues";
 import type { IssuesTab } from "./Issues";
 import GameThumb from "./GameThumb";
+import { getGameDetails } from "../api";
 import type { GameAnalysis } from "../api";
 // Still loaded for the Dashboard, My Library, Issues and navbar classes it styles
 import "./Analytics.css";
@@ -158,6 +159,44 @@ const [topicView, setTopicView] = useState<"complaints" | "praise">(() => {
 
   return savedView === "praise" ? "praise" : "complaints";
 });
+
+const [gameHeaderImage, setGameHeaderImage] = useState<string | null>(null);
+
+
+useEffect(() => {
+  if (!analyzed || !analysis || !analyzedAppId) {
+    setGameHeaderImage(null);
+    return;
+  }
+
+  let cancelled = false;
+
+  setGameHeaderImage(null);
+
+  console.log("[Analytics] Fetching game details:", analyzedAppId);
+
+  getGameDetails(analyzedAppId)
+    .then((details) => {
+      console.log("[Analytics] Full game details response:", details);
+      console.log("[Analytics] Header image URL:", details.headerImage);
+
+      if (!cancelled) {
+        setGameHeaderImage(details.headerImage ?? null);
+      }
+    })
+    .catch((error) => {
+      console.error("[Analytics] Game details request failed:", error);
+
+      if (!cancelled) {
+        setGameHeaderImage(null);
+      }
+    });
+
+  return () => {
+    cancelled = true;
+  };
+}, [analyzed, analysis, analyzedAppId]);
+
 
 useEffect(() => {
   sessionStorage.setItem("gamescope-analytics-tab", tab);
@@ -434,7 +473,12 @@ useEffect(() => {
 
           {hasGame && analysis && (
             <div className="an-game-card">
-              <GameThumb className="an-game-thumb" appId={analyzedAppId} name={analysis.game.name} />
+              <GameThumb
+                  className="an-game-thumb"
+                  appId={analyzedAppId}
+                  name={analysis.game.name}
+                  preferredImage={gameHeaderImage}
+                />
               <div className="an-game-info">
                 <span className="an-live">
                   <span className="an-live-dot" />

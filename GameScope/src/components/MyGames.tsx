@@ -172,8 +172,9 @@ const handleRefreshGames = async () => {
   try {
     const response = await getOrganizationGames();
 
-    setGames(
-      response.games.map((game) => ({
+    const organizationGames: ManagedGame[] = response.games
+      .filter((game) => game.relationship_status !== "rejected")
+      .map((game) => ({
         appId: String(game.app_id),
         name: game.game_name,
         image: `https://cdn.akamai.steamstatic.com/steam/apps/${game.app_id}/header.jpg`,
@@ -182,8 +183,9 @@ const handleRefreshGames = async () => {
         organizationName: game.organization_name,
         relationship: game.relationship,
         status: game.relationship_status,
-      }))
-    );
+      }));
+
+    setGames(organizationGames);
   } catch (error) {
     setLoadGamesError(
       error instanceof Error
@@ -194,7 +196,6 @@ const handleRefreshGames = async () => {
     setLoadingGames(false);
   }
 };
-
   
   // =========================================================
   // FILTER GAMES

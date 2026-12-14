@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Navbar from "./Navbar";
 import ReviewHero from "./ReviewHero";
 import GameTags from "./GameTags";
-import { analyzeGame, recordSearch, searchGames } from "../api";
+import {
+  analyzeGame,
+  recordSearch,
+  searchGames,
+  getGameDetails,
+} from "../api";
 import type { GameAnalysis, GameSearchResult } from "../api";
 import type { Page, Mode } from "../type";
 
@@ -48,26 +53,48 @@ interface DashboardProps {
 function DashboardGameThumb({
   appId,
   name,
-  image,
 }: {
   appId: string;
   name: string;
-  image?: string | null;
 }) {
+  const [headerImage, setHeaderImage] = useState<string | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
 
   const imageUrls = [
-    image,
+    headerImage,
     `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`,
     `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`,
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/capsule_616x353.jpg`,
+    `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`,
   ].filter(
     (url, index, urls): url is string =>
-      Boolean(url) && urls.indexOf(url) === index
+      typeof url === "string" &&
+      url.trim().length > 0 &&
+      urls.indexOf(url) === index
   );
 
   useEffect(() => {
+    const controller = new AbortController();
+
+    setHeaderImage(null);
     setImageIndex(0);
-  }, [appId, image]);
+
+    getGameDetails(appId, controller.signal)
+      .then((details) => {
+        if (!controller.signal.aborted) {
+          setHeaderImage(details.headerImage ?? null);
+        }
+      })
+      .catch(() => {
+        // Standard Steam image fallbacks remain available.
+      });
+
+    return () => controller.abort();
+  }, [appId]);
+
+  useEffect(() => {
+    setImageIndex(0);
+  }, [appId, headerImage]);
 
   return (
     <span className="dashboard-game-thumb-wrapper">
@@ -87,6 +114,7 @@ function DashboardGameThumb({
     </span>
   );
 }
+
 
 function Dashboard({
   darkMode,

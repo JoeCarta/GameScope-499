@@ -580,6 +580,7 @@ function PlayerHome({
     };
   }, [searchValue, selectedGame, selectedTags]);
 
+  
   // Fetch store details only; never trigger review analysis here.
   useEffect(() => {
     if (!detailsAppId) {
@@ -595,14 +596,21 @@ function PlayerHome({
     setDetailsError("");
     setDetailsLoading(true);
 
+    console.log("[PlayerHome] Fetching game details:", detailsAppId);
+
     const timeoutId = window.setTimeout(() => {
       getGameDetails(detailsAppId, controller.signal)
         .then((result) => {
+          console.log("[PlayerHome] Full game details response:", result);
+          console.log("[PlayerHome] Header image URL:", result.headerImage);
+
           if (!controller.signal.aborted) {
             setDetails(result);
           }
         })
         .catch((error: Error) => {
+          console.error("[PlayerHome] Game details request failed:", error);
+
           if (!controller.signal.aborted) {
             setDetailsError(
               error.message || "Couldn't load store details for this game."
@@ -622,6 +630,7 @@ function PlayerHome({
     };
   }, [detailsAppId]);
 
+  
   // This is the only function that requests a review analysis.
   const runAnalysis = async (appId: string, refresh = false) => {
     if (!appId || analysisLoading || refreshing) return;

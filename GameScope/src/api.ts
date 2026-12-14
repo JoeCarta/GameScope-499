@@ -443,6 +443,7 @@ export interface GameTagsResponse {
   tags: string[];
 }
 
+
 export interface GameDetails {
   appId: string;
   name: string;
@@ -451,10 +452,11 @@ export interface GameDetails {
   releaseDate: string | null;
   price: number | null;
   shortDescription: string | null;
-  headerImage?: string | null;
+  headerImage: string | null;
   comingSoon: boolean;
   earlyAccess: boolean;
 }
+
 
 export interface SteamStanding {
   appId: string;

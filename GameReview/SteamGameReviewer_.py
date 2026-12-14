@@ -240,6 +240,7 @@ def get_game_details(app_id):
 
     return {
         "game_name": data.get("name", ""),
+        "game_header_image": data.get("header_image", ""),
         "game_release_date": parse_release_date(release_info.get("date")),
         "game_early_access_release_date": get_early_access_date(app_id),
         "game_description": data.get("short_description", ""),
@@ -254,11 +255,13 @@ def get_game_details(app_id):
         "game_early_access": any(
             str(genre.get("id")) == "70" for genre in data.get("genres") or []
         ),
+        
     }
 
 # ==========================================
 # Collect Reviews from Steam
 # ==========================================
+
 
 def get_reviews(app_id, max_reviews=1000, language="english"):
     reviews = []
@@ -266,7 +269,11 @@ def get_reviews(app_id, max_reviews=1000, language="english"):
     cursor = "*"
     api_key = os.getenv("STEAM_WEB_API_KEY", "").strip()
 
+    max_attempts = 3
+    request_timeout = 30
+
     print(f"Collecting up to {max_reviews} reviews for App ID {app_id}...")
+
     while len(reviews) < max_reviews:
         input_json = {
             "appid": app_id,
@@ -277,31 +284,73 @@ def get_reviews(app_id, max_reviews=1000, language="english"):
             "num_per_page": 100,
             "cursor": cursor,
         }
+
         params = {"input_json": json.dumps(input_json)}
+
         if api_key:
             params["key"] = api_key
 
-        response = requests.get(STEAM_REVIEWS_URL, params=params, timeout=15)
-        response.raise_for_status()
+        response = None
+
+        for attempt in range(1, max_attempts + 1):
+            try:
+                response = requests.get(
+                    STEAM_REVIEWS_URL,
+                    params=params,
+                    timeout=request_timeout,
+                )
+                response.raise_for_status()
+                break
+
+            except requests.RequestException as error:
+                if attempt == max_attempts:
+                    raise requests.RequestException(
+                        f"Steam's review API failed after "
+                        f"{max_attempts} attempts for App ID {app_id}. "
+                        f"Collected {len(reviews)} reviews before failure. "
+                        f"Last error: {error}"
+                    ) from error
+
+                print(
+                    f"Steam review request failed "
+                    f"(attempt {attempt}/{max_attempts}): {error}. "
+                    f"Retrying in 2 seconds..."
+                )
+                time.sleep(2)
+
         data = parse_steam_json(response, "reviews")
+
         if not isinstance(data, dict):
-            raise ValueError("Steam's review API returned an invalid response.")
+            raise ValueError(
+                "Steam's review API returned an invalid response."
+            )
+
         response_data = data.get("response")
+
         if not isinstance(response_data, dict):
-            raise ValueError("Steam's review API returned an invalid response.")
+            raise ValueError(
+                "Steam's review API returned an invalid response."
+            )
 
         batch = response_data.get("reviews")
+
         if not isinstance(batch, list):
-            raise ValueError("Steam's review API returned an invalid reviews list.")
+            raise ValueError(
+                "Steam's review API returned an invalid reviews list."
+            )
+
         if not batch:
             break
 
         for review in batch:
             review_id = review.get("recommendationid")
+
             if not review_id or review_id in review_ids:
                 continue
+
             review_ids.add(review_id)
             author = review.get("author") or {}
+
             reviews.append(
                 {
                     "review_id": review_id,
@@ -326,17 +375,22 @@ def get_reviews(app_id, max_reviews=1000, language="english"):
                     ),
                 }
             )
+
             if len(reviews) >= max_reviews:
                 break
 
         print(f"Collected {len(reviews)} / {max_reviews} reviews")
+
         new_cursor = response_data.get("cursor")
+
         if not new_cursor or new_cursor == cursor:
             break
+
         cursor = new_cursor
         time.sleep(1)
 
     return reviews
+
 
 # ==========================================
 # Save Game and Review Data to CSV

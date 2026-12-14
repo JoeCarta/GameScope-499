@@ -107,6 +107,11 @@ def ensure_schema():
                     "MEDIUMTEXT NULL AFTER display_name",
                 ),
                 (
+                    "reviews",
+                    "written_during_early_access",
+                    "BOOLEAN NOT NULL DEFAULT FALSE",
+                ),
+                (
                     "developer_profiles",
                     "company_name",
                     "VARCHAR(255) NULL AFTER organization_type",
@@ -152,6 +157,7 @@ def ensure_schema():
                     "DATETIME NULL DEFAULT NULL",
                 ),
             )
+
             for table_name, column_name, definition in required_columns:
                 cursor.execute(
                     """
@@ -163,6 +169,7 @@ def ensure_schema():
                     """,
                     (database, table_name, column_name),
                 )
+
                 if cursor.fetchone()[0] == 0:
                     cursor.execute(
                         f"ALTER TABLE {table_name} "
@@ -179,6 +186,7 @@ def ensure_schema():
                 """,
                 (database,),
             )
+
             if cursor.fetchone()[0] == 0:
                 cursor.execute(
                     "ALTER TABLE organization_memberships "
@@ -197,12 +205,15 @@ def ensure_schema():
                 """,
                 (database,),
             )
+
             role_type = cursor.fetchone()[0]
+
             if (
                 role_type.lower().startswith("enum(")
                 and "'admin'" not in role_type.lower()
             ):
                 expanded_role_type = role_type[:-1] + ", 'admin')"
+
                 cursor.execute(
                     "ALTER TABLE user_roles "
                     f"MODIFY COLUMN role {expanded_role_type} NOT NULL"
@@ -218,7 +229,9 @@ def ensure_schema():
                 """,
                 (database,),
             )
+
             membership_role_type, _ = cursor.fetchone()
+
             if (
                 membership_role_type.lower().startswith("enum(")
                 and "'admin'" not in membership_role_type.lower()
@@ -226,6 +239,7 @@ def ensure_schema():
                 expanded_membership_role_type = (
                     membership_role_type[:-1] + ", 'admin')"
                 )
+
                 cursor.execute(
                     "ALTER TABLE organization_memberships "
                     "MODIFY COLUMN membership_role "
@@ -243,14 +257,18 @@ def ensure_schema():
                 """,
                 (database,),
             )
+
             status_type, status_default = cursor.fetchone()
+
             if status_type.lower().startswith("enum("):
                 needs_modify = (
                     "'removed'" not in status_type.lower()
                     or status_default != "pending"
                 )
+
                 if needs_modify and "'removed'" not in status_type.lower():
                     status_type = status_type[:-1] + ", 'removed')"
+
                 if needs_modify:
                     cursor.execute(
                         "ALTER TABLE organization_memberships "
@@ -265,6 +283,7 @@ def ensure_schema():
                 WHERE membership_role IS NULL
                 """
             )
+
             cursor.execute(
                 """
                 UPDATE organization_memberships
@@ -272,6 +291,7 @@ def ensure_schema():
                 WHERE affiliation_status IS NULL
                 """
             )
+
             cursor.execute(
                 """
                 UPDATE organization_memberships
@@ -279,6 +299,7 @@ def ensure_schema():
                 WHERE requested_at IS NULL
                 """
             )
+
             cursor.execute(
                 """
                 UPDATE organization_memberships
@@ -304,6 +325,7 @@ def ensure_schema():
                     ),
                 ),
             )
+
             for index_name, index_columns in membership_indexes:
                 cursor.execute(
                     """
@@ -315,6 +337,7 @@ def ensure_schema():
                     """,
                     (database, index_name),
                 )
+
                 if cursor.fetchone()[0] == 0:
                     cursor.execute(
                         "CREATE INDEX "
@@ -329,6 +352,7 @@ def ensure_schema():
                 WHERE display_name IS NULL
                 """
             )
+
             connection.commit()
 
         finally:
@@ -413,7 +437,7 @@ def run_pipeline(app_id, max_reviews=500, language="english"):
             f"Steam has no {language} reviews for {game['game_name']}."
         )
 
-    kept, removed = filter_reviews(reviews)
+    kept, removed, refresh_existing = filter_reviews(reviews)
 
     if not kept:
         raise PipelineError(
@@ -479,9 +503,11 @@ def as_csv_row(app_id, game, review):
         **game,
         **review
     }
+
     row["game_tags"] = json.dumps(
         game.get("game_tags", []), ensure_ascii=False
     )
+
     row["tag_sources_refreshed"] = json.dumps(
         game.get("tag_sources_refreshed", []), ensure_ascii=False
     )
@@ -946,8 +972,7 @@ def load_updates(game_id):
             FROM game_updates
             WHERE game_id = %s
             ORDER BY posted_at
-            """,
-            (game_id,)
+            """
         )
 
         rows = cursor.fetchall()

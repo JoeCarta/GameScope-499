@@ -1,23 +1,38 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import { getSteamImageSources } from "../steamImages";
 
-/*
- * A game's Steam header image, trying each fallback URL in turn and
- * ending on the game's first letter if none load.
- */
+interface GameThumbProps {
+  appId: string;
+  name: string;
+  className: string;
+  preferredImage?: string | null;
+}
+
 function GameThumb({
   appId,
   name,
   className,
-}: {
-  appId: string;
-  name: string;
-  className: string;
-}) {
-  const sources = getSteamImageSources(appId);
+  preferredImage,
+}: GameThumbProps) {
+  const sources = getSteamImageSources(appId, preferredImage);
   const [sourceIndex, setSourceIndex] = useState(0);
 
-  if (sourceIndex >= sources.length) {
+  useEffect(() => {
+    setSourceIndex(0);
+  }, [appId, preferredImage]);
+
+  const currentSource = sources[sourceIndex];
+
+  useEffect(() => {
+    console.log("GameThumb image:", {
+      appId,
+      preferredImage,
+      currentSource,
+    });
+  }, [appId, preferredImage, currentSource]);
+
+  if (!currentSource) {
     return (
       <span className={`${className} ${className}-empty`}>
         {name.charAt(0)}
@@ -28,9 +43,12 @@ function GameThumb({
   return (
     <img
       className={className}
-      src={sources[sourceIndex]}
-      alt=""
-      onError={() => setSourceIndex((index) => index + 1)}
+      src={currentSource}
+      alt={name}
+      onError={() => {
+        console.error("GameThumb image failed:", currentSource);
+        setSourceIndex((index) => index + 1);
+      }}
     />
   );
 }

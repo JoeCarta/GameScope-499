@@ -4420,10 +4420,10 @@ def analyze_game(
             detail="Game was not found.",
         ) from error
     except (pipeline.PipelineError, ValueError) as error:
-        logger.warning(
+        logger.exception(
             "Game analysis failed for app_id=%s: %s",
             app_id,
-            type(error).__name__,
+            error,
         )
         raise HTTPException(
             status_code=422,

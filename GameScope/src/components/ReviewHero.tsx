@@ -3,8 +3,10 @@ import {
   getAvailableTags,
   getSteamStanding,
   getTrending,
+  getGameDetails,
   recordSearch,
 } from "../api";
+
 import { getSteamImageSources, getSteamPortraitSources } from "../steamImages";
 import type { Mode } from "../type";
 import "./ReviewHero.css";
@@ -182,14 +184,35 @@ function TrendingCard({
   rank: number;
   onPick: () => void;
 }) {
-  const sources = getSteamPortraitSources(game.appId);
+  const [headerImage, setHeaderImage] = useState<string | null>(null);
   const [sourceIndex, setSourceIndex] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
-  useEffect(() => {
-    setSourceIndex(0);
-  }, [game.appId]);
+const sources = getSteamPortraitSources(game.appId, headerImage);
 
+useEffect(() => {
+  const controller = new AbortController();
+
+  setHeaderImage(null);
+  setSourceIndex(0);
+
+  getGameDetails(game.appId, controller.signal)
+    .then((details) => {
+      if (!controller.signal.aborted) {
+        setHeaderImage(details.headerImage ?? null);
+      }
+    })
+    .catch(() => {
+      // Keep the standard Steam image fallbacks if details aren't available.
+    });
+
+  return () => controller.abort();
+}, [game.appId]);
+
+  useEffect(() => {
+  setSourceIndex(0);
+  }, [game.appId, headerImage]);
+  
   const featured = rank === 1;
   const searches = game.searches;
   const searchLabel =
